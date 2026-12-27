@@ -1,12 +1,18 @@
   import { NextResponse } from "next/server";
   import * as cheerio from "cheerio";
 
-  export async function GET() {
-    try {
-      const response = await fetch(
-        "https://simak.ipb.ac.id/Publik/JadwalKuliah?StrataID=2&TahunSemesterID=117&MayorID=237",
-      );
-      const html = await response.text();
+export async function GET() {
+    try {
+      const response = await fetch(
+        "https://simak.ipb.ac.id/Publik/JadwalKuliah?StrataID=2&TahunSemesterID=117&MayorID=245",
+        { next: { revalidate: 3600 } }
+      );
+      
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      
+      const html = await response.text();
 
       const $ = cheerio.load(html);
 

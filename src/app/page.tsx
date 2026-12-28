@@ -19,7 +19,7 @@ const parseTime = (timeStr: string) => {
 };
 
 const isOverlap = (s1: any, s2: any) => {
-  if (!s1?.hari || !s2?.hari || !s1?.jam_mulai || !s2?.jam_selesai)
+  if (!s1?.hari || !s2?.hari || !s1?.jam_mulai || !s1?.jam_selesai || !s2?.jam_mulai || !s2?.jam_selesai)
     return false;
   const hari1 = s1.hari.replace(/'/g, "");
   const hari2 = s2.hari.replace(/'/g, "");
@@ -87,32 +87,7 @@ export default function KrsSimulatorGacor() {
     return dataJadwal.filter((m) => m.semester === semester);
   }, [dataJadwal, semester]);
 
-  const scoreCombo = (combo: any, matkulSemesterIni: any[]) => {
-    let score = 0;
-    const hariSet = new Set<string>();
-    let totalJamMulai = 0;
-    let sessionCount = 0;
 
-    Object.keys(combo).forEach((kode) => {
-      const matkul = matkulSemesterIni.find((m) => m.kode === kode);
-      if (!matkul) return;
-      Object.entries(combo[kode]).forEach(([tipe, pNo]) => {
-        const sesi = matkul.paralel.find(
-          (p: any) => p.tipe === tipe && p.paralel === pNo,
-        );
-        if (!sesi) return;
-        const hari = sesi.hari.replace(/'/g, "");
-        hariSet.add(hari);
-        totalJamMulai += parseTime(sesi.jam_mulai);
-        sessionCount++;
-      });
-    });
-
-    score -= hariSet.size * 300;
-    if (sessionCount > 0) score -= Math.floor(totalJamMulai / sessionCount);
-
-    return score;
-  };
 
   const toggleLock = (kode: string) => {
     setLockedMatkul((prev) => {
@@ -203,29 +178,29 @@ export default function KrsSimulatorGacor() {
         return false;
       };
 
-      const scoreCombo = (combo: any) => {
-        let score = 0;
-        const hariSet = new Set<string>();
-        let totalJamMulai = 0;
-        let sessionCount = 0;
-        const allKodes = { ...lockedPilihan, ...combo };
-        Object.keys(allKodes).forEach((kode) => {
-          const matkul = matkulSemesterIni.find((m) => m.kode === kode);
-          if (!matkul) return;
-          Object.entries(allKodes[kode]).forEach(([tipe, pNo]) => {
-            const sesi = matkul.paralel.find(
-              (p: any) => p.tipe === tipe && p.paralel === pNo,
-            );
-            if (!sesi) return;
-            hariSet.add(sesi.hari.replace(/'/g, ""));
-            totalJamMulai += parseTime(sesi.jam_mulai);
-            sessionCount++;
-          });
-        });
-        score -= hariSet.size * 300;
-        if (sessionCount > 0) score -= Math.floor(totalJamMulai / sessionCount);
-        return score;
-      };
+       const scoreCombo = (combo: any) => {
+         let score = 0;
+         const hariSet = new Set<string>();
+         let totalJamMulai = 0;
+         let sessionCount = 0;
+         const allKodes = { ...lockedPilihan, ...combo };
+         Object.keys(allKodes).forEach((kode) => {
+           const matkul = matkulSemesterIni.find((m) => m.kode === kode);
+           if (!matkul || !Array.isArray(matkul.paralel)) return;
+           Object.entries(allKodes[kode]).forEach(([tipe, pNo]) => {
+             const sesi = matkul.paralel.find(
+               (p: any) => p.tipe === tipe && p.paralel === pNo,
+             );
+             if (!sesi || !sesi.hari) return;
+             hariSet.add(sesi.hari.replace(/'/g, ""));
+             totalJamMulai += parseTime(sesi.jam_mulai);
+             sessionCount++;
+           });
+         });
+         score -= hariSet.size * 300;
+         if (sessionCount > 0) score -= Math.floor(totalJamMulai / sessionCount);
+         return score;
+       };
 
       const validCombos: any[] = [];
       const MAX_COMBOS = 120;
@@ -327,7 +302,7 @@ export default function KrsSimulatorGacor() {
           const task = tasks[taskIdx];
           const shuffled = [...task.options].sort(() => Math.random() - 0.5);
           for (const sesiParalel of shuffled) {
-            if (checkListOverlap(sesiParalel, activeList)) continue;
+            if (!sesiParalel.length || checkListOverlap(sesiParalel, activeList)) continue;
             const pNo = sesiParalel[0].paralel;
             backtrack(taskIdx + 1, [...activeList, ...sesiParalel], {
               ...currentPilihan,
@@ -363,27 +338,27 @@ export default function KrsSimulatorGacor() {
   };
 
    const jadwalAktif = useMemo(() => {
-     let aktif: any[] = [];
-     if (!matkulSemesterIni.length) return [];
-     Object.keys(pilihan).forEach((kodeMatkul) => {
-       const matkulData = matkulSemesterIni.find((m) => m.kode === kodeMatkul);
-       if (!matkulData) return;
-       const pilihanTipe = pilihan[kodeMatkul];
-       if (!pilihanTipe) return;
-       matkulData.paralel.forEach((sesi: any) => {
-         if (!sesi?.jam_mulai || !sesi?.jam_selesai) return;
-         const paralelDipilih = pilihanTipe[sesi.tipe as TipeKegiatan];
-         if (paralelDipilih && sesi.paralel === paralelDipilih) {
-           aktif.push({
-             ...sesi,
-             nama_matkul: matkulData.nama,
-             kode: kodeMatkul,
-           });
-         }
-       });
-     });
-     return aktif;
-   }, [matkulSemesterIni, pilihan]);
+      const aktif: any[] = [];
+      if (!matkulSemesterIni.length) return [];
+      Object.keys(pilihan).forEach((kodeMatkul) => {
+        const matkulData = matkulSemesterIni.find((m) => m.kode === kodeMatkul);
+        if (!matkulData || !Array.isArray(matkulData.paralel)) return;
+        const pilihanTipe = pilihan[kodeMatkul];
+        if (!pilihanTipe) return;
+        matkulData.paralel.forEach((sesi: any) => {
+          if (!sesi?.jam_mulai || !sesi?.jam_selesai || !sesi?.tipe) return;
+          const paralelDipilih = pilihanTipe[sesi.tipe as TipeKegiatan];
+          if (paralelDipilih && sesi.paralel === paralelDipilih) {
+            aktif.push({
+              ...sesi,
+              nama_matkul: matkulData.nama,
+              kode: kodeMatkul,
+            });
+          }
+        });
+      });
+      return aktif;
+    }, [matkulSemesterIni, pilihan]);
 
   const days = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
   const startHour = 6;
@@ -394,16 +369,17 @@ export default function KrsSimulatorGacor() {
   );
   const ROW_HEIGHT = 65;
 
-   const calculatePosition = (jamMulai: string, jamSelesai: string) => {
-     const startMins = parseTime(jamMulai);
-     const endMins = parseTime(jamSelesai);
-     if (startMins < 0 || endMins < 0 || endMins <= startMins) {
-       return { top: 0, height: 0 };
-     }
-     const top = ((startMins - startHour * 60) / 60) * ROW_HEIGHT;
-     const height = ((endMins - startMins) / 60) * ROW_HEIGHT;
-     return { top: Math.max(0, top), height: Math.max(0, height) };
-   };
+   const calculatePosition = (jamMulai: string | undefined, jamSelesai: string | undefined) => {
+      if (!jamMulai || !jamSelesai) return { top: 0, height: 0 };
+      const startMins = parseTime(jamMulai);
+      const endMins = parseTime(jamSelesai);
+      if (startMins < 0 || endMins < 0 || endMins <= startMins) {
+        return { top: 0, height: 0 };
+      }
+      const top = ((startMins - startHour * 60) / 60) * ROW_HEIGHT;
+      const height = ((endMins - startMins) / 60) * ROW_HEIGHT;
+      return { top: Math.max(0, top), height: Math.max(0, height) };
+    };
 
   const toggleMatkul = (
     kode: string,
@@ -425,8 +401,9 @@ export default function KrsSimulatorGacor() {
       return;
     }
     if (completelyBlocked) {
+      const wasNotExpanded = !expandedPreview[kode];
       setExpandedPreview((prev) => ({ ...prev, [kode]: !prev[kode] }));
-      if (!expandedPreview[kode]) {
+      if (wasNotExpanded) {
         showToast(
           "Mata Kuliah Bentrok!",
           "Semua paralel bertabrakan dengan jadwalmu. Silakan cek detail di bawah untuk strategi ulang.",
@@ -474,10 +451,11 @@ export default function KrsSimulatorGacor() {
     tipe: TipeKegiatan,
     val: number,
   ) => {
-    if (!kode || !matkulData) return;
+    if (!kode || !matkulData || !Array.isArray(matkulData.paralel)) return;
     const requestedSessions = matkulData.paralel.filter(
       (p: any) => p.tipe === tipe && p.paralel === val,
     );
+    if (!requestedSessions.length) return;
     let clashingSession: any = null;
     for (const req of requestedSessions) {
       for (const active of jadwalAktif) {
@@ -530,7 +508,7 @@ export default function KrsSimulatorGacor() {
   });
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
+    <div className="h-screen bg-slate-50 flex flex-col overflow-hidden">
       {toastMsg !== null && (
         <div
           className={`fixed top-8 left-1/2 z-[100] w-[90%] max-w-md transition-all duration-400 transform ${toastMsg.visible ? "-translate-x-1/2 translate-y-0 opacity-100" : "-translate-x-1/2 -translate-y-10 opacity-0 pointer-events-none"}`}
@@ -582,74 +560,76 @@ export default function KrsSimulatorGacor() {
       )}
 
       <nav className="bg-white border-b border-slate-200 sticky top-0 z-40">
-        <div className="max-w-[1440px] mx-auto px-6 py-4 flex items-center justify-between gap-6">
-          <div className="flex items-center gap-4">
-            <h1 className="text-lg font-bold text-slate-900">KRS ILKOMERZ</h1>
-            <div className="w-px h-6 bg-slate-300"></div>
-            <div className="relative">
-              <select
-                value={semester}
-               onChange={(e) => {
-                   setSemester(Number(e.target.value));
-                   setExpandedPreview({});
-                   setPilihan({});
-                   setLockedMatkul(new Set());
-                   setSavedCombos([]);
-                   setLastGeneratedKeys("");
-                 }}
-                className="appearance-none px-3 py-2 pr-8 bg-white border border-slate-300 rounded-lg text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value={4}>Semester 4</option>
-                <option value={6}>Semester 6</option>
-                <option value={8}>Semester 8</option>
-              </select>
-              <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-            </div>
-          </div>
-
-          <div className="flex items-center gap-4">
-            <div className="bg-slate-100 px-3 py-1.5 rounded-lg">
-              <span className="text-xs font-semibold text-slate-600">
-                {totalSKS} / 24 SKS
-              </span>
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-3 sm:py-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-6">
+            <div className="flex items-center justify-between sm:justify-start gap-3 sm:gap-4">
+              <h1 className="text-base sm:text-lg font-bold text-slate-900">KRS ILKOMERZ</h1>
+              <div className="w-px h-6 bg-slate-300 hidden sm:block"></div>
+              <div className="relative">
+                <select
+                  value={semester}
+                  onChange={(e) => {
+                    setSemester(Number(e.target.value));
+                    setExpandedPreview({});
+                    setPilihan({});
+                    setLockedMatkul(new Set());
+                    setSavedCombos([]);
+                    setLastGeneratedKeys("");
+                  }}
+                  className="appearance-none px-2 sm:px-3 py-1.5 sm:py-2 pr-7 sm:pr-8 bg-white border border-slate-300 rounded-lg text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value={4}>Semester 4</option>
+                  <option value={6}>Semester 6</option>
+                  <option value={8}>Semester 8</option>
+                </select>
+                <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-3 sm:w-4 h-3 sm:h-4 text-slate-400 pointer-events-none" />
+              </div>
             </div>
 
-            <div className="flex items-center gap-1 bg-white border border-slate-300 rounded-lg p-1">
+            <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-4">
+              <div className="bg-slate-100 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg">
+                <span className="text-xs font-semibold text-slate-600">
+                  {totalSKS} / 24 SKS
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1 bg-white border border-slate-300 rounded-lg p-1">
+                <button
+                  onClick={() => setModeParalel("paket")}
+                  className={`px-2 sm:px-2.5 py-1 sm:py-1.5 text-[10px] sm:text-xs font-semibold rounded transition-all ${
+                    modeParalel === "paket"
+                      ? "bg-blue-100 text-blue-700"
+                      : "text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  1 Paralel
+                </button>
+                <button
+                  onClick={() => setModeParalel("bebas")}
+                  className={`px-2 sm:px-2.5 py-1 sm:py-1.5 text-[10px] sm:text-xs font-semibold rounded transition-all ${
+                    modeParalel === "bebas"
+                      ? "bg-blue-100 text-blue-700"
+                      : "text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  Bebas
+                </button>
+              </div>
+
               <button
-                onClick={() => setModeParalel("paket")}
-                className={`px-2.5 py-1.5 text-xs font-semibold rounded transition-all ${
-                  modeParalel === "paket"
-                    ? "bg-blue-100 text-blue-700"
-                    : "text-slate-600 hover:bg-slate-50"
-                }`}
+                onClick={handleGenerateAI}
+                disabled={isGenerating || Object.keys(pilihan).length === 0}
+                className="px-3 sm:px-4 py-1.5 sm:py-2 bg-slate-900 text-white text-xs sm:text-sm font-semibold rounded-lg hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
               >
-                1 Paralel
-              </button>
-              <button
-                onClick={() => setModeParalel("bebas")}
-                className={`px-2.5 py-1.5 text-xs font-semibold rounded transition-all ${
-                  modeParalel === "bebas"
-                    ? "bg-blue-100 text-blue-700"
-                    : "text-slate-600 hover:bg-slate-50"
-                }`}
-              >
-                Bebas
+                {isGenerating ? "Meracik..." : "Buat Jadwal"}
               </button>
             </div>
-
-            <button
-              onClick={handleGenerateAI}
-              disabled={isGenerating || Object.keys(pilihan).length === 0}
-              className="px-4 py-2 bg-slate-900 text-white text-sm font-semibold rounded-lg hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
-            >
-              {isGenerating ? "Meracik..." : "Buat Jadwal"}
-            </button>
           </div>
         </div>
       </nav>
 
-      <div className="flex-1 max-w-[1440px] mx-auto w-full px-6 py-6 grid grid-cols-12 gap-6">
-        <aside className="col-span-3 flex flex-col gap-3">
+      <div className="flex-1 max-w-[1440px] mx-auto w-full px-3 sm:px-6 py-3 sm:py-6 flex flex-col lg:grid lg:grid-cols-12 gap-4 sm:gap-6 overflow-hidden">
+        <aside className="lg:col-span-3 flex flex-col gap-3 overflow-hidden">
           <div className="flex flex-col gap-1">
             <h2 className="text-base font-semibold text-slate-900">Katalog Mata Kuliah</h2>
             <p className="text-xs text-slate-500">Semester {semester} · Kurikulum 2020</p>
@@ -679,7 +659,7 @@ export default function KrsSimulatorGacor() {
             </button>
           </div>
 
-          <div className="flex flex-col gap-2 overflow-y-auto max-h-[calc(100vh-280px)]">
+          <div className="flex-1 flex flex-col gap-2 overflow-y-auto lg:overflow-y-scroll scrollbar-thin">
             {filteredMatkuls.map((matkul) => {
               const diambil = !!pilihan[matkul.kode];
               const tipeTersedia = Array.from(
@@ -721,8 +701,6 @@ export default function KrsSimulatorGacor() {
                   }
                 }
               }
-
-              const isPreviewing = expandedPreview[matkul.kode] && isCompletelyBlocked;
 
               return (
                 <div
@@ -836,24 +814,24 @@ export default function KrsSimulatorGacor() {
           </p>
         </aside>
 
-        <main className="col-span-9 flex flex-col gap-3">
-          <div className="flex items-center justify-between">
+        <main className="lg:col-span-9 flex flex-col gap-3 overflow-hidden">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-0">
             <div className="flex flex-col gap-1">
               <h2 className="text-base font-semibold text-slate-900">Jadwal Kuliah Mingguan</h2>
               <p className="text-xs text-slate-500">Senin–Sabtu · 07:00–18:00</p>
             </div>
 
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-3 text-xs">
-                <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-3 sm:gap-4">
+              <div className="flex items-center gap-2 sm:gap-3 text-[10px] sm:text-xs">
+                <div className="flex items-center gap-1 sm:gap-1.5">
                   <div className="w-2 h-2 rounded-full bg-blue-600"></div>
                   <span className="text-slate-600 font-medium">Kuliah</span>
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1 sm:gap-1.5">
                   <div className="w-2 h-2 rounded-full bg-teal-600"></div>
                   <span className="text-slate-600 font-medium">Praktikum</span>
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1 sm:gap-1.5">
                   <div className="w-2 h-2 rounded-full bg-amber-600"></div>
                   <span className="text-slate-600 font-medium">Responsi</span>
                 </div>
@@ -861,19 +839,19 @@ export default function KrsSimulatorGacor() {
             </div>
           </div>
 
-          <div className="bg-white border border-slate-300 rounded-lg overflow-hidden">
-            <div className="bg-slate-100 border-b border-slate-300 grid grid-cols-7 h-10">
+          <div className="flex-1 bg-white border border-slate-300 rounded-lg overflow-hidden flex flex-col">
+            <div className="bg-slate-100 border-b border-slate-300 grid grid-cols-7 h-8 sm:h-10">
               <div className="flex items-center justify-center border-r border-slate-300">
-                <span className="text-[10px] font-bold tracking-widest text-slate-600">WAKTU</span>
+                <span className="text-[8px] sm:text-[10px] font-bold tracking-widest text-slate-600">WAKTU</span>
               </div>
               {days.map((day) => (
                 <div key={day} className="flex items-center justify-center border-r border-slate-300 last:border-r-0">
-                  <span className="text-[10px] font-bold tracking-widest text-slate-600">{day.toUpperCase()}</span>
+                  <span className="text-[8px] sm:text-[10px] font-bold tracking-widest text-slate-600">{day.substring(0, 3).toUpperCase()}</span>
                 </div>
               ))}
             </div>
 
-            <div className="relative overflow-auto" style={{ height: "660px" }}>
+            <div className="relative flex-1 overflow-hidden">
               <div className="absolute inset-0 grid grid-cols-7">
                 <div className="border-r border-slate-200 relative">
                   {hours.map((h) => (
@@ -889,7 +867,7 @@ export default function KrsSimulatorGacor() {
                   ))}
                 </div>
 
-                {days.map((day, dayIdx) => (
+                {days.map((day) => (
                   <div key={day} className="border-r border-slate-200 relative last:border-r-0">
                     {hours.map((h) => (
                       <div
@@ -905,20 +883,20 @@ export default function KrsSimulatorGacor() {
                         const pos = calculatePosition(kelas.jam_mulai, kelas.jam_selesai);
                         const tipeTheme = theme[kelas.tipe as TipeKegiatan];
                         return (
-                          <div
+                           <div
                             key={idx}
                             style={{ top: pos.top, height: pos.height }}
-                            className={`absolute left-1 right-1 rounded ${tipeTheme.bg} ${tipeTheme.border} border-l-4 p-2 shadow-sm`}
+                            className={`absolute left-0.5 right-0.5 sm:left-1 sm:right-1 rounded ${tipeTheme.bg} ${tipeTheme.border} border-l-2 sm:border-l-4 p-1 sm:p-2 shadow-sm overflow-hidden`}
                           >
-                            <p className={`text-[11px] font-bold leading-tight mb-1 ${tipeTheme.text}`}>
+                            <p className={`text-[9px] sm:text-[11px] font-bold leading-tight mb-0.5 sm:mb-1 ${tipeTheme.text} line-clamp-2`}>
                               {kelas.nama_matkul}
                             </p>
-                            <p className="text-[10px] text-slate-600 font-medium">
+                            <p className="text-[8px] sm:text-[10px] text-slate-600 font-medium hidden sm:block">
                               Kelas: {kelas.tipe}{kelas.paralel} · {kelas.tipe === "K" ? "Kuliah" : kelas.tipe === "P" ? "Praktikum" : "Responsi"}
                             </p>
-                            <p className="text-[10px] text-slate-500 mt-1 flex items-center gap-1">
-                              <MapPin className="w-3 h-3" />
-                              {kelas.jam_mulai}–{kelas.jam_selesai} · {kelas.ruangan}
+                            <p className="text-[8px] sm:text-[10px] text-slate-500 mt-0.5 sm:mt-1 flex items-center gap-0.5 sm:gap-1">
+                              <MapPin className="w-2 sm:w-3 h-2 sm:h-3 hidden sm:block" />
+                              <span className="truncate">{kelas.jam_mulai}–{kelas.jam_selesai}</span>
                             </p>
                           </div>
                         );

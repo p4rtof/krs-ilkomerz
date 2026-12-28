@@ -30,7 +30,14 @@ export async function POST(req: NextRequest) {
     });
 
     if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
+      const errorText = await response.text();
+      let errorData;
+      try {
+        errorData = JSON.parse(errorText);
+      } catch {
+        errorData = { message: errorText };
+      }
+      console.error("Anthropic API error:", response.status, errorData);
       return NextResponse.json(
         { error: errorData || "Anthropic API error" },
         { status: response.status }

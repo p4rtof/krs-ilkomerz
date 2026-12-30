@@ -9,7 +9,18 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: "KRS ILKOMERZ",
-  description: "Simulasi Kelas Rencana Studi ILKOMERZ",
+  description: "for ilkomerz, created by aaron",
+  authors: [{ name: "aaron" }],
+  openGraph: {
+    title: "KRS ILKOMERZ",
+    description: "for ilkomerz, created by aaron",
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: "KRS ILKOMERZ",
+    description: "for ilkomerz, created by aaron",
+  },
 };
 
 export default function RootLayout({

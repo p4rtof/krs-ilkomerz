@@ -851,7 +851,7 @@ export default function KrsSimulatorGacor() {
               ))}
             </div>
 
-            <div className="relative flex-1 overflow-hidden">
+            <div className="relative flex-1 overflow-auto">
               <div className="absolute inset-0 grid grid-cols-7">
                 <div className="border-r border-slate-200 relative">
                   {hours.map((h) => (
